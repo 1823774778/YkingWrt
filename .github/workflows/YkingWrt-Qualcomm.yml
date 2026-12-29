@@ -1,0 +1,76 @@
+# YkingWrt Qualcomm 固件构建入口
+# 机型：高通 IPQ60xx（京东云亚瑟 RE-SS-01、雅典娜 RE-CS-02 等 18 款）
+#       高通 IPQ807x（16 款）
+name: YkingWrt-Qualcomm
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "编译成功后是否发布到 Releases（关闭后仅在 Artifact 中保留 7 天）"
+        type: boolean
+        default: true
+      target:
+        description: "构建目标"
+        type: choice
+        options:
+          - all
+          - ipq60xx
+          - ipq807x
+        default: all
+  workflow_call:
+    inputs:
+      publish_release:
+        description: "编译成功后是否发布到 Releases"
+        type: boolean
+        default: true
+      target:
+        description: "构建目标：all / ipq60xx / ipq807x"
+        type: string
+        default: all
+    secrets:
+      ZW_MESH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  IPQ60XX:
+    name: 高通 IPQ60xx（亚瑟 / 雅典娜 等）
+    if: ${{ inputs.target == 'all' || inputs.target == 'ipq60xx' }}
+    uses: ./.github/workflows/Build-OpenWrt.yml
+    permissions:
+      contents: write
+      actions: write
+    secrets:
+      ZW_MESH_TOKEN: ${{ secrets.ZW_MESH_TOKEN }}
+    with:
+      repo_url: https://github.com/VIKINGYFY/immortalwrt.git
+      repo_branch: owrt
+      config_file: configs/Qualcomm-IPQ60XX.config
+      # Release 标签前缀，实际标签为 YkingWrt-Qualcomm-IPQ60xx-<年月日时分秒>
+      firmware_tag: YkingWrt-Qualcomm-IPQ60xx
+      kernel_file: kernel-6.18
+      artifact_prefix: YkingWrt-Qualcomm-IPQ60xx
+      publish_release: ${{ inputs.publish_release }}
+
+  IPQ807X:
+    name: 高通 IPQ807x
+    if: ${{ inputs.target == 'all' || inputs.target == 'ipq807x' }}
+    uses: ./.github/workflows/Build-OpenWrt.yml
+    permissions:
+      contents: write
+      actions: write
+    secrets:
+      ZW_MESH_TOKEN: ${{ secrets.ZW_MESH_TOKEN }}
+    with:
+      repo_url: https://github.com/VIKINGYFY/immortalwrt.git
+      repo_branch: owrt
+      config_file: configs/Qualcomm-IPQ807X.config
+      # Release 标签前缀，实际标签为 YkingWrt-Qualcomm-IPQ807x-<年月日时分秒>
+      firmware_tag: YkingWrt-Qualcomm-IPQ807x
+      kernel_file: kernel-6.18
+      artifact_prefix: YkingWrt-Qualcomm-IPQ807x
+      publish_release: ${{ inputs.publish_release }}

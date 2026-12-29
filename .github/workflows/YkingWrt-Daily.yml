@@ -1,0 +1,52 @@
+# 每天北京时间 04:00 自动构建全部机型
+# 高通（IPQ60xx / IPQ807x）和 MTK（Filogic 全系）分别走各自的构建工作流
+name: YkingWrt-Daily
+
+on:
+  schedule:
+    # GitHub Actions 使用 UTC；UTC 20:00 = 北京时间次日 04:00
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  Qualcomm-IPQ60XX:
+    name: 高通 IPQ60xx
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY == 'true'
+    uses: ./.github/workflows/YkingWrt-Qualcomm.yml
+    permissions:
+      contents: write
+      actions: write
+    secrets:
+      ZW_MESH_TOKEN: ${{ secrets.ZW_MESH_TOKEN }}
+    with:
+      publish_release: true
+      target: ipq60xx
+
+  Qualcomm-IPQ807X:
+    name: 高通 IPQ807x
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY == 'true'
+    uses: ./.github/workflows/YkingWrt-Qualcomm.yml
+    permissions:
+      contents: write
+      actions: write
+    secrets:
+      ZW_MESH_TOKEN: ${{ secrets.ZW_MESH_TOKEN }}
+    with:
+      publish_release: true
+      target: ipq807x
+
+  MediaTek:
+    name: 联发科 Filogic
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY == 'true'
+    uses: ./.github/workflows/YkingWrt-MediaTek.yml
+    permissions:
+      contents: write
+      actions: write
+    secrets:
+      ZW_MESH_TOKEN: ${{ secrets.ZW_MESH_TOKEN }}
+    with:
+      publish_release: true
