@@ -167,13 +167,14 @@ jobs:
           REPO_BRANCH: ${{ inputs.repo_branch }}
           CONFIG_FILE: ${{ inputs.config_file }}
         run: |
-          cat "$GITHUB_WORKSPACE/$CONFIG_FILE" "$GITHUB_WORKSPACE/$GENERAL_CONFIG_FILE" > "$OPENWRT_PATH/.config"
           cd "$OPENWRT_PATH"
-          make defconfig
+          # Do not scan package/viking before feeds/luci/luci.mk is available.
+          target_config="$GITHUB_WORKSPACE/$CONFIG_FILE"
+          DEVICE_TARGET=$(sed -nE 's/^CONFIG_TARGET_([a-z0-9]+)=y$/\1/p' "$target_config")
+          DEVICE_SUBTARGET=$(sed -nE "s/^CONFIG_TARGET_${DEVICE_TARGET}_([a-z0-9]+)=y$/\\1/p" "$target_config")
+          [[ $DEVICE_TARGET =~ ^[a-z0-9]+$ && $DEVICE_SUBTARGET =~ ^[a-z0-9]+$ ]] || exit 1
           SOURCE_REPO="${REPO_URL##*/}"
           SOURCE_REPO="${SOURCE_REPO%.git}"
-          DEVICE_TARGET="$(awk -F '"' '/CONFIG_TARGET_BOARD/ {print $2; exit}' .config)"
-          DEVICE_SUBTARGET="$(awk -F '"' '/CONFIG_TARGET_SUBTARGET/ {print $2; exit}' .config)"
           HASH="$(git rev-parse HEAD)"
           CACHE_SCOPE="${CONFIG_FILE##*/}"
           CACHE_SCOPE="${CACHE_SCOPE%.config}"
@@ -259,6 +260,13 @@ jobs:
             ./scripts/feeds install -a -p "$feed"
           done < <(awk '$1 ~ /^src-/ { print $2 }' feeds.conf.default)
           bash "$GITHUB_WORKSPACE/$DIY_SCRIPT"
+          # feeds install may itself scan packages. Drop only generated metadata
+          # for in-tree LuCI apps so their includes and dependencies are reread.
+          find package/viking -name Makefile -exec touch {} +
+          if [ -d tmp/info ]; then
+            find tmp/info -maxdepth 1 -type f -name '.packageinfo-viking_*' -delete
+          fi
+          rm -f tmp/.packageinfo tmp/.config-package.in
 
       - name: Resolve and check firmware configuration
         env:

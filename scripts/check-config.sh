@@ -16,11 +16,13 @@ done
 if ! grep -Fxq 'CONFIG_PACKAGE_luci-app-router-tool=y' .config; then
     echo "Resolved LuCI options:"
     grep -E '^CONFIG_PACKAGE_(luci|luci-light|luci-mod-admin-full|luci-mod-network|luci-app-router-tool)=' .config || true
-    if ! grep -q '^config PACKAGE_luci-app-router-tool$' tmp/.config-package.in; then
+    if ! grep -Eq '^[[:space:]]*(menu)?config PACKAGE_luci-app-router-tool[[:space:]]*$' tmp/.config-package.in; then
         echo "Kconfig symbol PACKAGE_luci-app-router-tool was not generated."
         find package -path '*/luci-app-router-tool/Makefile' -print
+        grep -n -e 'luci-app-router-tool' -e 'viking/luci-app-' tmp/.packageinfo | head -40 || true
+        make -s -C package/viking/luci-app-router-tool TOPDIR="$PWD" DUMP=1 V=s 2>&1 | head -60 || true
     else
-        sed -n '/^config PACKAGE_luci-app-router-tool$/,/^$/p' tmp/.config-package.in
+        sed -nE '/^[[:space:]]*(menu)?config PACKAGE_luci-app-router-tool[[:space:]]*$/,/^$/p' tmp/.config-package.in
     fi
 fi
 require CONFIG_DROPBEAR_SFTPSERVER
