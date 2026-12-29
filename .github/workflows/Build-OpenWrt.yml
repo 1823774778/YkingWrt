@@ -239,6 +239,8 @@ jobs:
             luci-app-wifiroam
 
       - name: Update feeds and prepare YkingWrt packages
+        env:
+          CONFIG_FILE: ${{ inputs.config_file }}
         run: |
           cd "$OPENWRT_PATH"
           for attempt in 1 2 3; do
@@ -246,7 +248,16 @@ jobs:
             if [ "$attempt" -eq 3 ]; then exit 1; fi
             sleep $((attempt * 15))
           done
-          ./scripts/feeds install -a
+          while IFS= read -r feed; do
+            [ -n "$feed" ] || continue
+            if grep -Fxq "CONFIG_FEED_${feed}=n" \
+              "$GITHUB_WORKSPACE/$GENERAL_CONFIG_FILE" \
+              "$GITHUB_WORKSPACE/$CONFIG_FILE"; then
+              echo "Skipping disabled feed: $feed"
+              continue
+            fi
+            ./scripts/feeds install -a -p "$feed"
+          done < <(awk '$1 ~ /^src-/ { print $2 }' feeds.conf.default)
           bash "$GITHUB_WORKSPACE/$DIY_SCRIPT"
 
       - name: Resolve and check firmware configuration
@@ -256,7 +267,12 @@ jobs:
           cd "$OPENWRT_PATH"
           cat "$GITHUB_WORKSPACE/$CONFIG_FILE" "$GITHUB_WORKSPACE/$GENERAL_CONFIG_FILE" > .config
           bash "$GITHUB_WORKSPACE/.github/scripts/prepare-build-host.sh"
-          make defconfig
+          defconfig_log="$RUNNER_TEMP/defconfig.log"
+          make defconfig 2>&1 | tee "$defconfig_log"
+          if grep -q 'error: recursive dependency detected' "$defconfig_log"; then
+            echo "::error::Kconfig reported a recursive dependency; see $defconfig_log"
+            exit 1
+          fi
           bash "$GITHUB_WORKSPACE/scripts/check-config.sh" "$GITHUB_WORKSPACE/$CONFIG_FILE"
 
       - name: Download packages
